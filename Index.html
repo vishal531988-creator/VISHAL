@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>माझा डेटा डॅशबोर्ड</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Segoe UI', sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: #333; padding: 20px; }
+    .container { max-width: 1200px; margin: auto; background: white; border-radius: 15px; padding: 30px; box-shadow: 0 15px 35px rgba(0,0,0,0.2); }
+    header { text-align: center; margin-bottom: 30px; }
+    header h1 { color: #5a67d8; font-size: 2.5em; }
+    nav { text-align: center; margin: 20px 0; }
+    nav a { margin: 0 15px; color: #667eea; text-decoration: none; font-weight: bold; font-size: 1.1em; }
+    .sheet { margin: 40px 0; background: #f8fafc; padding: 20px; border-radius: 12px; border: 1px solid #e2e8f0; }
+    .sheet h2 { color: #2d3748; border-bottom: 3px solid #667eea; padding-bottom: 10px; margin-bottom: 15px; }
+    table { width: 100%; border-collapse: collapse; margin: 15px 0; background: white; border-radius: 10px; overflow: hidden; box-shadow: 0 3px 15px rgba(0,0,0,0.1); }
+    th { background: #667eea; color: white; padding: 14px; text-align: left; font-weight: 600; }
+    td { padding: 12px 14px; border-bottom: 1px solid #e2e8f0; }
+    tr:hover { background: #f1f5f9; }
+    .chart-container { height: 400px; margin: 25px 0; }
+    .loading { text-align: center; font-size: 1.3em; color: #718096; padding: 50px; }
+    footer { text-align: center; margin-top: 50px; color: #a0aec0; font-size: 0.9em; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>माझा डेटा डॅशबोर्ड</h1>
+      <p style="color:#718096; margin-top:10px;">तीन Google Sheets वरून रिअल-टाइम डेटा + बार चार्ट्स</p>
+    </header>
+
+    <nav>
+      <a href="#sheet1">शीट १</a>
+      <a href="#sheet2">शीट २</a>
+      <a href="#sheet3">शीट ३</a>
+    </nav>
+
+    <div id="content">
+      <div class="loading">डेटा लोड होत आहे... ⏳</div>
+    </div>
+
+    <footer>
+      शेवटचे अपडेट: <span id="timestamp"></span> | © २०२५ Vishal
+    </footer>
+  </div>
+
+  <script>
+    document.getElementById('timestamp').textContent = new Date().toLocaleString('mr-IN');
+
+    const SHEET_IDS = [
+      '1BRV2tKvH5k9ugi6BTEgZKTMp5Th-UbBEvj8O-z00P3k',
+      '1Vjwy4DRbdAW5JloIfon-gtq5AswoMNXi0-ajObFbkEk',
+      '1Dv-ynhrOCN6t8Ierm0bnHX85iYMfU-ZKtamnVnbvZ50'
+    ];
+
+    const SHEET_NAMES = ['VISHAL', 'Sheet1 (२)', 'Sheet1 (३)'];
+
+    SHEET_IDS.forEach((id, index) => {
+      fetch(`https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:json`)
+        .then(res => res.text())
+        .then(text => {
+          const json = JSON.parse(text.substr(47).slice(0, -2));
+          const rows = json.table.rows;
+          const headers = rows[0].c.map(cell => cell ? cell.v : '');
+          const data = rows.slice(1).map(row => row.c.map(cell => cell ? cell.v : ''));
+
+          renderSheet(SHEET_NAMES[index], headers, data, index + 1);
+        })
+        .catch(err => {
+          document.getElementById('content').innerHTML += `<div class="sheet"><h2>${SHEET_NAMES[index]}</h2><p style="color:red;">त्रुटी: शीट शेअर केलेली नाही.</p></div>`;
+        });
+    });
+
+    function renderSheet(name, headers, data, index) {
+      let html = `<div class="sheet" id="sheet${index}"><h2>📊 ${name}</h2><table><tr>`;
+      headers.forEach(h => html += `<th>${h}</th>`);
+      html += `</tr>`;
+      data.forEach(row => {
+        html += '<tr>';
+        row.forEach(cell => html += `<td>${cell}</td>`);
+        html += '</tr>';
+      });
+      html += `</table><div class="chart-container"><canvas id="chart${index}"></canvas></div></div>`;
+      document.getElementById('content').innerHTML += html;
+
+      const ctx = document.getElementById(`chart${index}`).getContext('2d');
+      const labels = data.map(row => row[0] || 'नामालूम');
+      const values = data.map(row => parseFloat(row[1]) || 0);
+
+      new Chart(ctx, {
+        type: 'bar',
+        data: { labels, datasets: [{ label: name, data: values, backgroundColor: '#667eea' }] },
+        options: { responsive: true, scales: { y: { beginAtZero: true } } }
+      });
+    }
+  </script>
+</body>
+</html>
